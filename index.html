@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>せどり値札判定</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15140f);--ink:light-dark(#14130e,#f6f3e4);--tag:light-dark(#ffd60a,#4a3d00);--field:light-dark(#fff,#1f1d15);--line:light-dark(#14130e,#8d8566);--soft:light-dark(#5c584a,#bdb69c);--buy:light-dark(#0a45c4,#2a62e0);--skip:light-dark(#c4161c,#c9282d);--num:"Barlow Condensed","Hiragino Sans",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI",Meiryo,sans-serif;overflow-x:clip}
+main{max-width:620px;margin:auto}
+.pad{padding:16px max(16px,4vw)}
+.tag{background:var(--tag)}
+body{border-top:0}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:20px;margin:0;line-height:1.2}h2{font-size:20px;margin:0}
+label{display:block;font-weight:700;font-size:15px;margin:12px 0 4px}
+input{width:100%;min-height:50px;border:2px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink);font:inherit;font-size:18px;padding:6px 12px}
+input.n{font:700 30px/1 var(--num)}
+button,.btn{min-height:48px;border:2px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink);font:inherit;font-weight:700;padding:8px 14px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;text-align:center}
+.main{background:light-dark(#14130e,#f6f3e4);color:light-dark(#fff,#14130e);border-color:transparent}
+a.btn:not([href]){opacity:.45;cursor:default}
+:focus-visible,.file:focus-within{outline:3px solid var(--buy);outline-offset:2px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.file{position:relative;margin:0;font-size:16px}.file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}.chips button{min-height:44px;padding:4px;font:700 20px/1 var(--num)}
+.msg{font-size:14px;min-height:21px;margin:4px 0 0}
+.line{border-top:2px dashed var(--line);margin-top:14px;padding-top:12px}
+.line p{margin:0;font-weight:700}.big{font:700 clamp(56px,18vw,88px)/1 var(--num);display:block}.big small{font-size:.4em;margin-left:4px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#verdict{color:var(--ink);padding-block:14px;margin:12px 0}#verdict.buy{background:var(--buy);color:#fff}#verdict.skip{background:var(--skip);color:#fff}
+#verdict b{font-size:26px;display:block;line-height:1.25}#verdict:empty{display:none}
+.save{margin-top:4px;display:grid;gap:8px}
+#list{list-style:none;margin:10px 0;padding:0}#list li{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
+#list b{overflow-wrap:anywhere}#list .p{font:700 26px/1 var(--num);text-align:right;white-space:nowrap}
+#list small{font-size:14px;color:var(--soft)}#list .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}#list .acts>*{min-height:44px;font-size:14px;border-width:1px}
+summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.soft{color:var(--soft);font-size:14px}
+#toast{position:fixed;left:12px;right:12px;bottom:12px;max-width:596px;margin:auto;background:#14130e;color:#fff;border:1px solid #fff;border-radius:6px;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px}[hidden]{display:none!important}#toast button{background:#fff;color:#14130e}
+#scan{position:fixed;inset:0;background:#000;color:#fff;z-index:5}
+#scan video{width:100%;height:100%;object-fit:cover}
+#aim{position:absolute;left:5%;right:5%;top:30%;height:26%;border:3px solid #ffd60a;border-radius:8px;box-shadow:0 0 0 200vmax #0006}
+#scan p{position:absolute;left:16px;right:16px;top:max(20px,env(safe-area-inset-top));margin:0;font-weight:700;font-size:18px;text-align:center}
+#scan .bar{position:absolute;left:16px;right:16px;bottom:max(24px,env(safe-area-inset-bottom));display:flex;gap:8px}#scan .bar button{flex:1;background:#fff;color:#14130e}
+#live{width:100%;min-height:64px;font-size:20px;margin-top:12px}
+</style></head><body>
+<div class="tag"><main class="pad">
+<header><h1>せどり値札判定</h1><button id="clear" type="button">入力を消す</button></header>
+<button id="live" class="main" type="button">かざして読む</button>
+<label for="isbn">ISBN（978 で始まる番号）</label>
+<div class="row"><input id="isbn" inputmode="numeric" autocomplete="off" placeholder="978…">
+<label class="btn file">写真で読む<input id="photo" type="file" accept="image/*" capture="environment" aria-label="バーコードの写真を撮って読む"></label></div>
+<p class="msg" id="isbnmsg" role="status"></p>
+<p class="soft" style="margin:2px 0 0">「かざして読む」はシャッター不要。読めないときだけ写真を使います。</p>
+<div id="pick" hidden><img id="shot" alt="撮った写真。バーコードの所を押すとそこを読む" style="display:block;width:100%;max-height:60vh;object-fit:contain;margin-top:8px;border:2px solid var(--line);border-radius:6px;cursor:crosshair;background:var(--field)"></div>
+<label for="tag">値札の値段（税込・円）</label>
+<input id="tag" class="n" inputmode="numeric" autocomplete="off">
+<div class="chips" id="chips"></div>
+<div class="line"><p id="cap">中古がこの値段以上なら黒字</p><span class="big" id="need">—</span></div>
+</main></div>
+<main class="pad">
+<div class="two"><a class="btn main" id="dp" target="_blank" rel="noopener">Amazonで見る</a><a class="btn" id="srch" target="_blank" rel="noopener">番号で検索</a></div>
+<label for="used">Amazonの中古最安（送料込み・円）</label>
+<input id="used" class="n" inputmode="numeric" autocomplete="off">
+</main>
+<div id="verdict" role="status"></div>
+<main class="pad" style="padding-top:0">
+<label for="memo">書名・メモ（なくてもよい）</label><input id="memo" autocomplete="off">
+<div class="save" style="margin-top:12px"><button class="main" id="save" type="button">記録して次の本へ</button></div>
+<details><summary>計算の設定</summary>
+<div class="two"><div><label for="rate">手数料（%）</label><input id="rate" inputmode="numeric"></div><div><label for="fixed">1冊の固定費（円）</label><input id="fixed" inputmode="numeric"></div></div>
+<label for="goal">ほしい利益（円）</label><input id="goal" inputmode="numeric">
+<p class="soft">利益 = 中古最安 × (1 − 手数料) − 固定費 − 値札。はじめの値は手数料15%、固定費380円。発送の費用が別にかかるなら固定費に足す。</p></details>
+</main>
+<main class="pad">
+<header><h2>見た本 <span id="count"></span></h2><button id="copy" type="button">一覧をコピー</button></header>
+<p class="soft" id="sync" role="status" style="margin:6px 0 0"></p>
+<ul id="list"></ul>
+</main>
+<div id="scan" role="dialog" aria-modal="true" aria-label="バーコードの読み取り" hidden><video id="cam" playsinline muted autoplay></video><div id="aim"></div><p id="scanmsg" role="status"></p><div class="bar"><button id="zoom" type="button" hidden>2倍</button><button id="torch" type="button" hidden>ライト</button><button id="stop" type="button">閉じる</button></div></div>
+<div id="toast" role="status" hidden><span id="ttext"></span><button id="undo" type="button">元に戻す</button></div>
+<script>
+{
+const $=i=>document.getElementById(i),F=['isbn','tag','used','memo','rate','fixed','goal'],DEF={rate:'15',fixed:'380',goal:'0'};
+const ls={get(k,d){try{return JSON.parse(localStorage.getItem('sedori.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('sedori.'+k,JSON.stringify(v))}catch{}}};
+const num=s=>{const t=String(s??'').normalize('NFKC').replace(/[,\s円¥]/g,'');return /^\d+$/.test(t)?+t:null};
+const yen=n=>n.toLocaleString('ja-JP');
+const ck13=s=>(10-[...s.slice(0,12)].reduce((a,c,i)=>a+c*(i%2?3:1),0)%10)%10==s[12];
+const c10=s=>{const r=(11-[...s.slice(0,9)].reduce((a,c,i)=>a+c*(10-i),0)%11)%11;return r==10?'X':String(r)};
+const parseIsbn=raw=>{
+  const t=String(raw||'').normalize('NFKC').toUpperCase().replace(/[^0-9X]/g,'');
+  if(!t)return{};
+  const m=t.match(/97[89]\d{10}/);
+  if(m){if(!ck13(m[0]))return{err:'番号の読み違いがあります。もう一度'};return{id:m[0],ten:m[0].startsWith('978')?m[0].slice(3,12)+c10(m[0].slice(3,12)):null}}
+  if(/^19[12]\d{10}$/.test(t))return{err:'下の段のバーコードです。978 の段を読んでください'};
+  if(/^\d{9}[\dX]$/.test(t))return c10(t)==t[9]?{id:t,ten:t}:{err:'番号の読み違いがあります。もう一度'};
+  return{err:'あと数字が足りないか、多すぎます'};
+};
+const conf=()=>({r:Math.min(99,num($('rate').value)??15),f:num($('fixed').value)??380,g:num($('goal').value)??0});
+const profit=(used,tag,c)=>Math.floor(used*(100-c.r)/100)-c.f-tag;
+const floorUsed=(tag,c)=>Math.ceil((tag+c.f+Math.max(1,c.g))*100/(100-c.r));
+self.sedori={parseIsbn,profit,floorUsed};
+
+let edit=null,books={},last=null,timer;
+books=ls.get('books',{});
+$('chips').innerHTML=[110,220,330,550].map(v=>`<button type="button" data-v="${v}">${v}</button>`).join('');
+
+const link=(a,u)=>u?a.href=u:a.removeAttribute('href');
+const calc=()=>{
+  const b=parseIsbn($('isbn').value),t=num($('tag').value),u=num($('used').value),c=conf();
+  const dup=b.id&&Object.values(books).some(x=>x.isbn==b.id&&x.id!=edit);
+  $('isbnmsg').textContent=b.err||(dup?'この本は記録済みです':b.id?'番号は正しく読めています':'');
+  link($('dp'),b.ten&&'https://www.amazon.co.jp/dp/'+b.ten);link($('srch'),b.id&&'https://www.amazon.co.jp/s?k='+b.id);
+  $('cap').textContent=c.g>0?`中古がこの値段以上なら利益${yen(c.g)}円以上`:'中古がこの値段以上なら黒字';
+  $('need').textContent=t==null?'—':yen(floorUsed(t,c));
+  if(t!=null)$('need').insertAdjacentHTML('beforeend','<small>円</small>');
+  const v=$('verdict');v.className='';v.textContent='';
+  if(u!=null){
+    const b1=document.createElement('b'),s=document.createElement('span');
+    if(t==null){const m=u&&profit(u,0,c)-Math.max(1,c.g);b1.textContent=m>=0&&u?`値札が${yen(m)}円以下なら買い`:'いくらで仕入れても合わない';s.textContent='値札の値段を入れると利益が出ます'}
+    else{const p=profit(u,t,c),ok=p>=Math.max(1,c.g);v.className=ok?'buy':'skip';b1.textContent=(ok?'買い　':'見送り　')+(p>0?'+':p<0?'−':'')+yen(Math.abs(p))+'円';s.textContent=ok?'中古の状態と送料込みの値段かを確かめる':`中古があと${yen(floorUsed(t,c)-u)}円高ければ合う`}
+    const d=document.createElement('div');d.className='in';d.append(b1,s);d.style.cssText='max-width:620px;margin:auto;padding:0 max(16px,4vw)';v.append(d)}
+  $('save').textContent=edit?'直した内容で記録':'記録して次の本へ';
+};
+const state=()=>({v:Object.fromEntries(F.map(i=>[i,$(i).value])),edit});
+const keep=()=>{ls.set('draft',state());calc()};
+const el=(n,t,k)=>{const e=document.createElement(n);if(t!=null)e.textContent=t;if(k)e.className=k;return e};
+const rows=()=>Object.values(books).sort((a,b)=>b.at-a.at);
+const pOf=x=>x.tag!=null&&x.used!=null?profit(x.used,x.tag,{r:x.r,f:x.f}):null;
+const pTxt=p=>p==null?'未判定':(p>0?'+':p<0?'−':'')+yen(Math.abs(p))+'円';
+const draw=()=>{
+  const r=rows();$('count').textContent=r.length+'冊';$('copy').disabled=!r.length;
+  $('list').replaceChildren(...(r.length?r.map(x=>{
+    const li=el('li'),a=el('div',null,'acts'),e=el('button','直す'),d=el('button','消す'),i=parseIsbn(x.isbn);
+    li.append(el('b',x.memo||x.isbn||'番号なし'),el('span',pTxt(pOf(x)),'p'),el('small',`値札 ${x.tag==null?'—':yen(x.tag)}　中古 ${x.used==null?'—':yen(x.used)}`),el('small',pOf(x)==null?'':pOf(x)>=Math.max(1,x.g)?'買い':'見送り'));
+    e.onclick=()=>{edit=x.id;$('isbn').value=x.isbn;$('tag').value=x.tag??'';$('used').value=x.used??'';$('memo').value=x.memo;keep();scrollTo(0,0)};
+    d.onclick=()=>{put(x.id,null);if(edit==x.id){edit=null;keep()}toast('消しました',()=>put(x.id,x))};
+    a.append(e,d);if(i.ten){const k=el('a','Amazon','btn');k.href='https://www.amazon.co.jp/dp/'+i.ten;k.target='_blank';k.rel='noopener';a.append(k)}
+    li.append(a);return li}):[el('li','まだありません。上で1冊ずつ記録すると、ここに並びます。')]));
+  $('sync').textContent=r.length?'この端末のブラウザだけに保存しています。残したい分は「一覧をコピー」でメモなどへ':'';
+};
+const put=(id,x)=>{if(x)books[id]=x;else delete books[id];ls.set('books',books);draw();calc()};
+const toast=(t,fn)=>{clearTimeout(timer);last=fn;$('ttext').textContent=t;$('undo').hidden=!fn;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,6000)};
+const blank=()=>{edit=null;for(const i of['isbn','tag','used','memo'])$(i).value='';keep()};
+
+const script=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.append(s)});
+let libs;const load=()=>libs??=Promise.allSettled([script('lib/zbar.js'),script('lib/zxing.min.js')]).then(()=>{if(!self.zbarWasm&&!self.ZXing){libs=null;throw 0}});
+const good=t=>/^97[89]\d{10}$/.test(t)&&ck13(t),tick=()=>new Promise(r=>setTimeout(r));
+let zr;
+const read=async cv=>{
+  let low=false;const cx=cv.getContext('2d',{willReadFrequently:true});
+  if(self.zbarWasm)try{for(const y of await zbarWasm.scanImageData(cx.getImageData(0,0,cv.width,cv.height))){const t=y.decode();if(good(t))return t;if(/^19[12]/.test(t))low=true}}catch{}
+  const Z=self.ZXing;
+  if(Z){if(!zr){zr=new Z.MultiFormatReader();zr.setHints(new Map([[Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.EAN_13]],[Z.DecodeHintType.TRY_HARDER,true]]))}
+    const src=new Z.HTMLCanvasElementLuminanceSource(cv);
+    for(const B of[Z.HybridBinarizer,Z.GlobalHistogramBinarizer])try{const t=zr.decodeWithState(new Z.BinaryBitmap(new B(src))).getText();if(good(t))return t;if(/^19/.test(t))low=true}catch{}}
+  return low?'low':null;
+};
+const cut=(im,x,y,w,h,k,a=0)=>{
+  x=Math.max(0,x);y=Math.max(0,y);w=Math.min(w,im.naturalWidth-x);h=Math.min(h,im.naturalHeight-y);
+  const W=Math.round(w*k),H=Math.round(h*k),c=Math.abs(Math.cos(a)),n=Math.abs(Math.sin(a)),cv=document.createElement('canvas');
+  cv.width=Math.round(W*c+H*n);cv.height=Math.round(W*n+H*c);const cx=cv.getContext('2d',{willReadFrequently:true});
+  cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.translate(cv.width/2,cv.height/2);cx.rotate(a);cx.drawImage(im,x,y,w,h,-W/2,-H/2,W,H);return cv;
+};
+const fit=(w,h,m)=>Math.min(2,m/Math.max(w,h));
+const plansAll=im=>{
+  const W=im.naturalWidth,H=im.naturalHeight,o=[[0,0,W,H,fit(W,H,1600)],[0,0,W,H,fit(W,H,2600)]];
+  for(const[fw,fh]of[[.6,.34],[.6,.6]])for(let y=0;y<=1-fh+.01;y+=fh/2)for(let x=0;x<=1-fw+.01;x+=fw/2)o.push([x*W,y*H,fw*W,fh*H,fit(fw*W,fh*H,1500)]);
+  for(const a of[-.17,.17,-.35,.35])o.push([0,0,W,H,fit(W,H,1800),a]);
+  return o;
+};
+const plansAt=(im,px,py)=>{
+  const W=im.naturalWidth,H=im.naturalHeight,o=[];
+  for(const[fw,fh]of[[.45,.2],[.7,.3],[.3,.13],[.9,.45]])for(const a of[0,-.14,.14,-.3,.3]){const w=fw*Math.max(W,H),h=fh*Math.max(W,H);o.push([px-w/2,py-h/2,w,h,fit(w,h,1400),a])}
+  return o;
+};
+let shot=null;
+const run=async(im,plans)=>{
+  let low=false;
+  for(let i=0;i<plans.length;i++){$('isbnmsg').textContent=`写真を読んでいます… ${i+1}/${plans.length}`;await tick();const t=await read(cut(im,...plans[i]));if(t=='low')low=true;else if(t)return t}
+  return low?'low':null;
+};
+const got=t=>{$('pick').hidden=true;$('isbn').value=t;$('tag').value='';$('used').value='';keep();$('isbnmsg').textContent='読めました';$('tag').focus()};
+const fail=t=>{$('pick').hidden=false;$('isbnmsg').textContent=(t=='low'?'下の段（192…）だけ読めました。':'読めませんでした。')+'下の写真で 978 のバーコードを指で押してください'};
+$('photo').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;$('pick').hidden=true;$('isbnmsg').textContent='写真を読んでいます…';
+  try{await load()}catch{$('isbnmsg').textContent='読み取りの準備ができませんでした。番号を入れてください';return}
+  if(shot)URL.revokeObjectURL(shot.src);shot=new Image();shot.src=URL.createObjectURL(f);
+  try{await shot.decode()}catch{$('isbnmsg').textContent='写真を開けませんでした';return}
+  $('shot').src=shot.src;const t=await run(shot,plansAll(shot));t&&t!='low'?got(t):fail(t);
+};
+$('shot').onclick=async e=>{
+  if(!shot)return;const r=e.currentTarget.getBoundingClientRect(),W=shot.naturalWidth,H=shot.naturalHeight,k=Math.min(r.width/W,r.height/H),px=(e.clientX-r.left-(r.width-W*k)/2)/k,py=(e.clientY-r.top-(r.height-H*k)/2)/k;$('isbnmsg').textContent='押した所を読んでいます…';
+  const t=await run(shot,plansAt(shot,px,py));t&&t!='low'?got(t):$('isbnmsg').textContent=t=='low'?'押した所は下の段（192…）でした。上の段を押してください':'その場所では読めませんでした。少しずらして押すか、撮り直してください';
+};
+// ---- live scan: same number twice in a row = confirmed
+let on=0,stream=null;
+const halt=()=>{on++;stream?.getTracks().forEach(t=>t.stop());stream=null;$('cam').srcObject=null;$('scan').hidden=true};
+const why=e=>e?.name=='NotAllowedError'?'カメラが許可されていません。アドレスバー左の「ぁあ」やページ設定からカメラを許可してください':e?.name=='NotFoundError'?'カメラが見つかりません':'カメラを開けませんでした。もう一度押してください';
+const live=async()=>{
+  if(!$('scan').hidden)return;
+  const me=++on,v=$('cam'),say=t=>{if($('scanmsg').textContent!=t)$('scanmsg').textContent=t};
+  $('scan').hidden=false;$('zoom').hidden=$('torch').hidden=true;say('カメラを準備中…');
+  if(!navigator.mediaDevices?.getUserMedia){halt();$('isbnmsg').textContent='このブラウザではカメラを使えません。Safari で開いてください';return}
+  let st;
+  try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}})}
+  catch(e){if(me==on){halt();$('isbnmsg').textContent=why(e);ls.set('cam',false)}return}
+  if(me!=on){st.getTracks().forEach(t=>t.stop());return}
+  stream=st;v.srcObject=st;ls.set('cam',true);const tr=st.getVideoTracks()[0];
+  try{await v.play()}catch{}
+  const cap=tr.getCapabilities?.()??{},set=o=>tr.applyConstraints({advanced:[o]}).catch(()=>{});
+  if(cap.zoom?.max>=2){let z=ls.get('zoom',false);const ap=()=>{set({zoom:z?2:Math.max(1,cap.zoom.min)});$('zoom').textContent=z?'1倍に戻す':'2倍'};$('zoom').hidden=false;$('zoom').onclick=()=>{z=!z;ls.set('zoom',z);ap()};if(z)ap()}
+  if(cap.torch){let t=false;$('torch').hidden=false;$('torch').textContent='ライト';$('torch').onclick=()=>{t=!t;set({torch:t});$('torch').textContent=t?'ライトを消す':'ライト'}}
+  tr.onended=()=>{if(me==on){halt();$('isbnmsg').textContent='カメラが止まりました。もう一度押してください'}};
+  try{await load()}catch{if(me==on){halt();$('isbnmsg').textContent='読み取りの準備ができませんでした。電波を確かめてもう一度'}return}
+  const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});let prev='',n=0,lowAt=0;const t0=Date.now();
+  while(me==on){
+    const W=v.videoWidth,H=v.videoHeight;
+    if(W&&v.readyState>1){
+      // cycle: middle band at full resolution x2, whole frame, band tilted +15/-15 deg
+      const c=n++%5,band=c!=2,a=c==3?.26:c==4?-.26:0,w=W,h=band?Math.round(H*.5):H,k=band?1:Math.min(1,1400/Math.max(W,H));
+      cv.width=Math.round(w*k);cv.height=Math.round(h*k);cx.translate(cv.width/2,cv.height/2);cx.rotate(a);cx.drawImage(v,0,band?Math.round(H*.18):0,w,h,-cv.width/2,-cv.height/2,cv.width,cv.height);
+      const t=await read(cv);if(me!=on)return;
+      if(t=='low')lowAt=Date.now();
+      else if(t){if(t==prev){halt();edit=null;$('memo').value='';got(t);toast('読めました '+t);$('tag').scrollIntoView({block:'center'});return}prev=t}
+      say(Date.now()-lowAt<1500?'それは下の段です。上の段（978）を枠へ':Date.now()-t0>8000?'少し離すか、傾きを直してください':'978 のバーコードを枠に入れてください');
+    }
+    await new Promise(r=>setTimeout(r,prev?20:60));
+  }
+};
+$('live').onclick=live;$('stop').onclick=halt;
+addEventListener('keydown',e=>{if(e.key=='Escape')halt()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!$('scan').hidden)halt()});
+for(const i of F)$(i).addEventListener('input',keep);
+$('chips').onclick=e=>{const v=e.target.dataset.v;if(v){$('tag').value=v;keep()}};
+$('clear').onclick=()=>{const s=state();blank();toast('入力を消しました',()=>fill(s))};
+$('undo').onclick=()=>{$('toast').hidden=true;last?.();last=null};
+$('save').onclick=()=>{
+  const b=parseIsbn($('isbn').value),t=num($('tag').value),u=num($('used').value),memo=$('memo').value.trim(),c=conf();
+  if(b.err)return toast('ISBN を直してから記録してください');
+  if(!b.id&&!memo)return toast('ISBN か書名を入れてください');
+  const id=edit||'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),old=books[id];
+  put(id,{id,isbn:b.id||'',tag:t,used:u,memo,r:c.r,f:c.f,g:c.g,at:old?old.at:Date.now()});const again=!edit&&ls.get('cam',false);blank();toast('記録しました');scrollTo(0,0);if(again)live();
+};
+$('copy').onclick=async()=>{
+  const t=['ISBN\t書名・メモ\t値札\t中古最安\t利益',...rows().map(x=>[x.isbn,x.memo.replace(/\s+/g,' '),x.tag??'',x.used??'',pOf(x)??''].join('\t'))].join('\n');
+  try{await navigator.clipboard.writeText(t);toast('一覧をコピーしました')}catch{toast('コピーできませんでした')}
+};
+const fill=s=>{for(const i of F)$(i).value=s?.v?.[i]??DEF[i]??'';edit=s?.edit??null;keep()};
+fill(ls.get('draft',null));draw();load().catch(()=>{});
+if(ls.get('cam',false)&&!$('isbn').value)live();
+}
+</script></body></html>
